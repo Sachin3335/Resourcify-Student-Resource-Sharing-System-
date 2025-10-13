@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comments</title>
+  <link rel="stylesheet" href="/comment.css">
+</head>
+<body>
+   <div class="container">
+      <div class="savedComment">
+        <% if(showComment.length == 0){ %>
+          <h4>No Comment... Please Comment...</h4>
+        <% } else { %>
+          <% showComment.forEach((postComment)=>{ %>
+            <div class="eachPost">
+              <h4>👤 <%= postComment.UserId.UserName %></h4>
+              <p><%= postComment.comment %></p>
+              <p>📅 <%= postComment.createdAt.toDateString() %></p>
+            </div>
+          <% }) %>
+        <% } %>
+      </div>
+
+        <% if(_id){ %>
+          <div class="postComment">
+          <form action="/api/v1/comment/<%= postId %>" method="post">
+            <label for="userComment" style="font-weight:600;margin-bottom:6px;">Add a Comment:</label>
+            <textarea name="userComment" id="userComment" class="userComment" required></textarea>
+            <button type="submit">Post Comment</button>
+        </form>
+        </div>
+        <% } %>
+   </div>
+</body>
+</html>

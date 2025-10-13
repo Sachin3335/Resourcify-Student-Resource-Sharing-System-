@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>eachPost</title>
+  <link rel="stylesheet" href="/postbyId.css">
+</head>
+<body>
+  <div class="postContainer">
+    <h4>Post Topic: <%= fetchUserSearchedPost.postTopic %></h4>
+    <p>Description: <%= fetchUserSearchedPost.postDescription %></p>
+
+    <% fetchUserSearchedPost.mediaCont.map((echPost) => { %>
+      <div class="iframe-container">
+        <iframe src="<%= echPost?.resourceLink %>" allowfullscreen></iframe>
+      </div>
+    <% }) %>
+
+    <p>Upload Date: <%= fetchUserSearchedPost.createdAt.toDateString() %></p>
+  </div>
+</body>
+</html>

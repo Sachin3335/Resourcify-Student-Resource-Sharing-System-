@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Query</title>
+</head>
+<body>
+    <div class="container">
+        <div class="showAllQuery">
+        <% if(showAllQueryPost.length == 0){ %>
+            <p>No Query Raised Till Now...</p>
+        <% }else{ %>
+            <% showAllQueryPost.forEach((eachQuery)=>{ %>
+                <h4>Query Post By : <%= eachQuery.userId.UserName %></h4>
+                <p>Query On Post : <%= eachQuery.PostId.postTopic %> || Uploaded On : <%= eachQuery.PostId.createdAt.toDateString() %></p>
+                <p><%= eachQuery.userMessage %></p>
+                <p>PostLink : <a href="/api/v1/showcontandmaterial/<%= eachQuery.PostId._id %>">visitPost</a></p>
+        <% }) %>
+        <% } %>
+    </div>
+    <div class="postContainer">
+        <form action="/api/v1/query/<%= postId %>" method="post">
+            <label for="postInput">Put Query : </label>
+            <br>
+            <textarea name="userMessage" id="userMessage" class="userMessage" cols="40" rows="10"></textarea>
+            <br>
+            <br>
+            <Button type="submit">Raise Query</Button>
+        </form>
+    </div>
+    </div>
+</body>
+</html>

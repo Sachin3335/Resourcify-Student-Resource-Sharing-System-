@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShowMedia..abc</title>
+  <link rel="stylesheet" href="/publishCont.css">
+</head>
+<body>
+  <header>
+    <div class="searchBox">
+      <form action="/api/v1/search" method="get">
+        <input type="search" name="q" placeholder="Search posts...">
+        <button type="submit">Search</button>
+      </form>
+    </div>
+
+    <div class="ImpLink">
+      <a href="/api/v1/userPlaylist">PlayList</a>
+      <a href="/api/v1/upload">Upload</a>
+      <a href="/api/v1/queries">Queries</a>
+      <a href="/api/v1/semPost">Sem-Material</a>
+      <% if(userId){ %>
+        <a href="/api/v1/auth/logout">LogOut</a>
+      <% }else{ %>
+        <a href="/api/v1/auth">SignUp/Login</a>
+      <% } %>
+    </div>
+  </header>
+
+  <div class="container">
+    <% allPost.forEach((eachPost) => { %>
+      <div class="post-card">
+        <div>
+          <div class="ownerInfo">
+            <% if(eachPost.UserId){ %>
+              👤 <strong><%= eachPost.UserId.UserName %></strong>
+            <% } %>
+          </div>
+
+          <div class="topicName">
+            <h2>📌 Topic:</h2>
+            <h4><%= eachPost.postTopic %></h4>
+          </div>
+
+          <div class="description">
+            <p><%= eachPost.postDescription %></p>
+          </div>
+
+          <div class="images">
+            <% eachPost.mediaCont.forEach((image) => { %>
+              <div class="eachImageContainer">
+                <iframe src="<%= image.resourceLink %>" allowfullscreen></iframe>
+                <div class="actions">
+                  <a href="/api/v1/enlargerImage/<%= encodeURIComponent(image.resourceLink) %>"><span>⛶</span> Expand</a>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        </div>
+
+        <div>
+          <div class="date">
+            📅 <%= eachPost.createdAt.toDateString() %>
+          </div>
+
+          <div class="actions">
+            <a href="/api/v1/like/<%= eachPost?._id %>"><span>❤️</span> Upvote: <%= eachPost.upVotedBy.length %></a>
+            <a href="/api/v1/comment/<%= eachPost?._id %>"><span>💬</span> Comment</a>
+            <a href="/api/v1/query/<%= eachPost?._id %>"><span>🤔</span> Query</a>
+            <a href="/api/v1/savetoplaylist/<%= eachPost?._id %>"><span>🗂️</span> Save</a>
+            <% if(eachPost?.UserId._id.toString() === userId?.toString()){ %>
+              <form action="/api/v1/delCont/<%= eachPost?._id %>?_method=DELETE" method="POST" style="display:inline;">
+                <button type="submit">Delete</button>
+              </form>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+
+  
+<footer>
+  <div class="page-info">
+    <% if(totalPage >= 1){ %>
+    <div class="pagination">
+      <% if(currPage > 1){ %>
+        <span><a href="/api/v1/showcontandmaterial?page=<%= currPage - 1 %>">Prev</a></span>
+      <% } %>
+
+      <% for(let i = 1; i <= totalPage; i++){ %>
+        <% if(i === currPage){ %>
+          <h4><span ><%= i %></span></h4>
+        <% } else { %>
+          <span><a href="/api/v1/showcontandmaterial?page=<%= i %>"><%= i %></a></span>
+        <% } %>
+      <% } %>
+
+      <% if(currPage < totalPage){ %>
+        <span><a href="/api/v1/showcontandmaterial?page=<%= currPage + 1 %>">Next</a></span>
+      <% } %>
+    </div>
+  <% } %>
+  </div>
+</footer>
+</body>
+</html>
