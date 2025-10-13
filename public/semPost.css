@@ -1,0 +1,177 @@
+* {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "Poppins", sans-serif;
+    }
+
+    body {
+      background: #f3f5f9;
+      color: #222;
+      min-height: 100vh;
+      padding: 1.5rem 2rem;
+    }
+
+    /* ===== Search Box ===== */
+    .searchBox {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    .searchBox form {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      border-radius: 40px;
+      padding: 0.5rem 1rem;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+    }
+
+    .searchBox input[type="search"] {
+      border: none;
+      outline: none;
+      padding: 0.7rem 1rem;
+      width: 260px;
+      font-size: 1rem;
+      border-radius: 30px;
+      background: transparent;
+    }
+
+    .searchBox button {
+      background: linear-gradient(135deg, #0066ff, #00aaff);
+      border: none;
+      color: #fff;
+      font-weight: 500;
+      padding: 0.7rem 1.3rem;
+      border-radius: 30px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .searchBox button:hover {
+      background: linear-gradient(135deg, #0052cc, #0091cc);
+      transform: scale(1.05);
+    }
+
+    /* ===== Post Container ===== */
+    .postCont {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+      gap: 2rem;
+      justify-items: center;
+    }
+
+    /* ===== Post Card ===== */
+    .post-card {
+      width: 100%;
+      max-width: 500px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 1.5rem;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: 0.3s ease;
+    }
+
+    .post-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 6px 22px rgba(0,0,0,0.12);
+    }
+
+    /* ===== Owner Info ===== */
+    .ownerInfo {
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 0.6rem;
+    }
+
+    /* ===== Topic Section ===== */
+    .topicName h2 {
+      color: #007bff;
+      font-size: 1.1rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .topicName h4 {
+      font-weight: 500;
+      font-size: 1.05rem;
+      color: #444;
+      margin-bottom: 0.9rem;
+    }
+
+    /* ===== Description ===== */
+    .description {
+      font-size: 0.96rem;
+      color: #555;
+      line-height: 1.6;
+      margin-bottom: 1.2rem;
+    }
+
+    /* ===== Image Section ===== */
+    .images {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.2rem;
+    }
+
+    .eachImageContainer {
+      position: relative;
+      background: #f0f2f5;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    .eachImageContainer iframe {
+      width: 100%;
+      aspect-ratio: 16/9; /* 👈 Fixes the ratio perfectly */
+      border: none;
+      display: block;
+    }
+
+    .actions {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      background: rgba(255,255,255,0.85);
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      transition: 0.3s ease;
+    }
+
+    .actions a {
+      text-decoration: none;
+      color: #007bff;
+      font-weight: 600;
+    }
+
+    .actions:hover {
+      background: rgba(255,255,255,1);
+    }
+
+    /* ===== Date ===== */
+    .date {
+      text-align: right;
+      font-size: 0.85rem;
+      color: #777;
+      margin-top: 1rem;
+    }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 600px) {
+      body {
+        padding: 1rem;
+      }
+
+      .searchBox input[type="search"] {
+        width: 180px;
+      }
+
+      .post-card {
+        padding: 1.2rem;
+      }
+    }

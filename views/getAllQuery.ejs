@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Query Board</title>
+  <link rel="stylesheet" href="/allQuery.css">
+</head>
+<body>
+  <div class="container">
+    <h2>💬 Student Query Board</h2>
+
+    <% getAllQuery.forEach((eachQuery) => { %>
+      <div class="queryContainer">
+        <div class="queryHeader">
+          <h4>👤 <%= eachQuery?.userId?.UserName %></h4>
+          <span>🕒 <%= eachQuery?.createdAt?.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) %></span>
+        </div>
+
+        <div class="queryMessage">
+          <%= eachQuery?.userMessage %>
+        </div>
+
+        <div class="responseQery">
+          <strong>Responses:</strong>
+          <% if (eachQuery.response && eachQuery.response.length > 0) { %>
+            <% eachQuery.response.forEach((rsp) => { %>
+              <div class="responseItem">
+                <h4>💬 <%= rsp?.userName %></h4>
+                <p><%= rsp?.responseMsg %></p>
+              </div>
+              
+            <% }); %>
+          <% } else { %>
+            <p class="noResponse">No Response Till Now...</p>
+          <% } %>
+        </div>
+
+        <div class="replyQuery">
+          <form action="/api/v1/queries/<%= eachQuery?._id %>" method="post">
+            <label for="response">Your Response:</label>
+            <input type="text" name="response" id="response" placeholder="Write your reply..." required>
+            <button type="submit">Respond</button>
+          </form>
+        </div>
+      </div>
+    <% }); %>
+  </div>
+</body>
+</html>

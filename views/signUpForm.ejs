@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Auth — Signup / Login</title>
+  <link rel="stylesheet" href="/auth.css">
+</head>
+<body>
+
+  <div class="panel-container">
+    <!-- LEFT: Info / marketing -->
+    <div class="panel-hero">
+      <div class="brand">
+        <div class="logo">SM</div>
+        <div>
+          <h3>StudyMate</h3>
+          <div class="muted-note">A clean space for your posts & playlists</div>
+        </div>
+      </div>
+
+      <div class="hero-title">Create an account or sign in to manage your content</div>
+      <div class="hero-sub">
+        Save posts, create playlists, and access your personalised learning material — fast and tidy.
+      </div>
+
+      <div class="features">
+        <div class="feature">
+          <div class="bullet">1</div>
+          <div>
+            <div style="font-weight:600">Save & Organize</div>
+            <div class="muted-note">Group posts into playlists so you can revisit easily.</div>
+          </div>
+        </div>
+
+        <div class="feature">
+          <div class="bullet">2</div>
+          <div>
+            <div style="font-weight:600">Fast Access</div>
+            <div class="muted-note">Search and open any saved post instantly.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Forms -->
+    <div class="auth-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div class="tabs" role="tablist" aria-label="Auth tabs">
+          <button id="tab-signup" class="tab active" type="button" aria-selected="true">Create account</button>
+          <button id="tab-login" class="tab" type="button" aria-selected="false">Login</button>
+        </div>
+        <div class="muted-note" style="font-size:0.85rem">Secure • Fast • Minimal</div>
+      </div>
+
+      <!-- SIGNUP -->
+      <div id="signupForm">
+        <h2>Create Account</h2>
+        <form action="/api/v1/auth/signup" method="POST" autocomplete="on">
+          <div>
+            <label for="UserName">UserName</label>
+            <input type="text" name="UserName" id="UserName" placeholder="e.g. sachin123" required />
+          </div>
+
+          <div>
+            <label for="Email">Email</label>
+            <input type="email" name="email" id="Email" placeholder="you@domain.com" required />
+          </div>
+
+          <div>
+            <label for="password">Password</label>
+            <input type="password" name="password" id="password" placeholder="Choose a strong password" required />
+          </div>
+
+          <div class="small">
+            <div class="muted-note">By creating an account you agree to our <a href="#" style="color:var(--accent)">terms</a>.</div>
+          </div>
+
+          <button type="submit">Create Your User Profile</button>
+        </form>
+      </div>
+
+    <div class="home">
+      <a href="/api/v1/showcontandmaterial">Home</a>
+    </div>
+
+      <!-- LOGIN -->
+      <div id="loginForm" class="hidden">
+        <h2>Login</h2>
+        <form action="/api/v1/auth/login" method="POST" autocomplete="on">
+          <div>
+            <label for="idInfo">User ID or Email</label>
+            <input type="text" name="UserNameOrEmail" id="idInfo" placeholder="Username or Email" required />
+          </div>
+
+          <div>
+            <label for="loginPass">Password</label>
+            <input type="password" name="password" id="loginPass" placeholder="Your password" required />
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div class="muted-note"><a href="#" style="color:var(--accent)">Forgot password?</a></div>
+          </div>
+
+          <button type="submit">Login</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Toggle UI between signup and login
+    const tabSignup = document.getElementById('tab-signup');
+    const tabLogin = document.getElementById('tab-login');
+    const signupForm = document.getElementById('signupForm');
+    const loginForm = document.getElementById('loginForm');
+
+    function showSignup(){
+      tabSignup.classList.add('active'); tabSignup.setAttribute('aria-selected','true');
+      tabLogin.classList.remove('active'); tabLogin.setAttribute('aria-selected','false');
+      signupForm.classList.remove('hidden');
+      loginForm.classList.add('hidden');
+    }
+
+    function showLogin(){
+      tabLogin.classList.add('active'); tabLogin.setAttribute('aria-selected','true');
+      tabSignup.classList.remove('active'); tabSignup.setAttribute('aria-selected','false');
+      loginForm.classList.remove('hidden');
+      signupForm.classList.add('hidden');
+    }
+
+    tabSignup.addEventListener('click', showSignup);
+    tabLogin.addEventListener('click', showLogin);
+
+    // Optional: switch tab by URL hash (e.g. ?tab=login or #login)
+    (function checkHash(){
+      const q = new URLSearchParams(window.location.search).get('tab') || window.location.hash.slice(1);
+      if(q === 'login') showLogin();
+      if(q === 'signup') showSignup();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SearchedCont...</title>
+  <link rel="stylesheet" href="/searchedPost.css">
+</head>
+<body>
+    <div class="searchedResult">
+        <p>Post Tag : <%= q %> || Total Page : <%= totalPage %> || Total No Of Results For The Tag : <%= total %></p>
+    </div>
+  <div class="container">
+    <% Projects.forEach((eachPost) => { %>
+      <div class="post-card">
+        <div class="ownerInfo">
+          <% if(eachPost.UserId){ %>
+            <p>👤 Uploaded By : <strong><%= eachPost.UserId.UserName %></strong></p>
+          <% } %>
+        </div>
+        <div class="topicName">
+          <h2>📌 Topic :</h2>
+          <h4><%= eachPost.postTopic %></h4>
+        </div>
+        <div class="description">
+          <h2>📝 Description :</h2>
+          <p><%= eachPost.postDescription %></p>
+        </div>
+        <div class="images">
+          <% eachPost.mediaCont.forEach((image) => { %>
+            <iframe src="<%= image.resourceLink %>" width="300" height="200"></iframe>
+          <% }) %>
+        </div>
+        <div class="date">
+          <p>📅 <%= eachPost.createdAt.toDateString() %></p>
+        </div>
+        <div class="actions">
+          <a href="/api/v1/like/<%= eachPost?._id %>?q=<%= q %>"><span>❤️</span> upVote : <%= eachPost.upVotedBy.length %></a>
+          <a href="/api/v1/comment/<%= eachPost?._id %>"><span>💬</span> Comment</a>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+
+  <% if(totalPage > 1){ %>
+    <div class="pagination">
+      <% for(let i = 1; i <= totalPage; i++){ %>
+        <% if(i === currPage){ %>
+          <span class="active"><%= i %></span>
+        <% } else { %>
+          <a href="/api/v1/showcontandmaterial?page=<%= i %>"><%= i %></a>
+        <% } %>
+      <% } %>
+    </div>
+  <% } %>
+</body>
+</html>

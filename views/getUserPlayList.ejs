@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Playlists</title>
+  <link rel="stylesheet" href="/playList.css">
+</head>
+<body>
+  <h1>Your Playlists</h1>
+  <% if (getAccessedPlaylist.length > 0) { %>
+    <div class="playListContainer">
+      <% getAccessedPlaylist.map((eachPlayList) => { %>
+        <div class="playListPost">
+          <h4><%= eachPlayList.playListName %></h4>
+
+          <div class="post-links">
+            <% eachPlayList.savedPost.map((postId) => { %>
+              <a href="/api/v1/showcontandmaterial/<%= postId?._id %>">
+                <%= postId?.postTopic %>
+              </a>
+            <% }) %>
+          </div>
+
+          <form action="/api/v1/playlist/<%= eachPlayList?._id %>?_method=DELETE" method="post">
+            <button type="submit">Delete Playlist</button>
+          </form>
+        </div>
+      <% }) %>
+    </div>
+  <% } else { %>
+    <p class="noPlaylist">No playlist created yet. You can create one from your posts.</p>
+  <% } %>
+</body>
+</html>

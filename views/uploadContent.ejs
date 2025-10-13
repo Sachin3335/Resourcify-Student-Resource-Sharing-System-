@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upload Content</title>
+</head>
+<body>
+  <form action="/api/v1/upload" method="POST" enctype="multipart/form-data">
+    <label for="TopicName">Topic Name:</label><br>
+    <input type="text" name="postTopic" id="TopicName" required>
+    <br><br>
+
+    <label for="postDescription">Post Description:</label><br>
+    <textarea name="postDescription" id="postDescription" cols="25" rows="5">Just Do it...</textarea>
+    <br><br>
+
+    <label>Branch:</label>
+    <select name="branch" id="branch" required>
+      <option value="">-- Select Branch --</option>
+      <% userSubjectArchitecture.branches.forEach(branch => { %>
+        <option value="<%= branch.name %>"><%= branch.name %></option>
+      <% }) %>
+    </select>
+    <br><br>
+
+    <label>Semester:</label>
+    <select name="semester" id="semester" required>
+      <option value="">-- Select Semester --</option>
+      <option value="1">Sem-1</option>
+      <option value="2">Sem-2</option>
+      <option value="3">Sem-3</option>
+      <option value="4">Sem-4</option>
+      <option value="5">Sem-5</option>
+      <option value="6">Sem-6</option>
+      <option value="7">Sem-7</option>
+      <option value="8">Sem-8</option>
+    </select>
+    <br><br>
+
+    <label>Subjects:</label>
+    <select name="subject" id="subject" required>
+      <option value="">-- Select Subject --</option>
+    </select>
+    <br><br>
+
+    <label for="UploadCont">Upload Material:</label><br>
+    <input type="file" name="userUploadMaterial" id="UploadCont" multiple required>
+    <br><br>
+
+    <button type="submit">Upload Content</button>
+  </form>
+
+  <script>
+  const data = JSON.parse(`<%- JSON.stringify(userSubjectArchitecture).replace(/'/g, "\\'") %>`);
+
+  const branchSelect = document.getElementById("branch");
+  const semesterSelect = document.getElementById("semester");
+  const subjectSelect = document.getElementById("subject");
+
+  function updateSubjectOptions() {
+    const branchName = branchSelect.value;
+    const semester = semesterSelect.value;
+
+    subjectSelect.innerHTML = '<option value="">-- Select Subject --</option>';
+
+    if (!branchName || !semester) return;
+
+    const branch = data.branches.find(b => b.name === branchName);
+    if (!branch) return;
+
+    const semData = branch.semester[semester];
+    if (!semData) return;
+
+    semData.subject.forEach(sub => {
+      const option = document.createElement('option');
+      option.value = sub;
+      option.textContent = sub;
+      subjectSelect.appendChild(option);
+    });
+  }
+
+  branchSelect.addEventListener("change", updateSubjectOptions);
+  semesterSelect.addEventListener("change", updateSubjectOptions);
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PlayList</title>
+</head>
+<body>
+  <form action="/api/v1/savetoplaylist/<%= postId %>" method="POST">
+    <div class="checkPlayListContainer">
+      <h4>Check To Add/Remove From Playlist</h4>
+      <p>Uncheck If You Want Neither Add Not Remove</p>
+      <% fetchPrePlayList.map((eachPlayList)=>{ %>
+      <% if(eachPlayList.savedPost.includes(postId)){ %>
+        <label>
+        <input type="checkbox"
+         name="playListName"
+         value="<%= eachPlayList?.playListName %>" checked> : <%= eachPlayList?.playListName %>
+        </label>
+      </br>
+      <% }else{%>
+        <label>
+        <input type="checkbox"
+          name="playListName"
+          value="<%= eachPlayList?.playListName %>"> : <%= eachPlayList?.playListName %>
+        </label>
+        </br>
+      <% } %>
+    <% }) %>
+    </div>
+    <br>
+    <div class="formNewPlayListContainer">
+      <label for="plName">PlayListName : </label>
+      <input type="text" name="playListName" value="" id="plName" class="plName">
+      <button type="submit">SaveToPlayList</button>
+    </div>
+  </form>
+
+</body>
+</html>
