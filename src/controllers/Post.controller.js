@@ -34,7 +34,7 @@ const viewPostAndMaterial = asyncHandler(async(req, res)=>{
     
         return res
         .status(200)
-        .render('showPublishCont', {
+        .render('index', {
             userId,
             allPost : limitPostEntry,
             totalPage : Math.ceil(totalCountEntry/limit),
