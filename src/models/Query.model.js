@@ -1,46 +1,28 @@
-const mongoose = require('mongoose');
+const { Model, DataTypes } = require('sequelize');
 
-const savefewQueryDetail = new mongoose.Schema({
+const initQuery = (sequelize) => {
+    class Query extends Model {}
 
-    userName : {
-        type : String,
-        trime : true,
-        index : true,
+Query.init({
+    id: {
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
-    responseMsg : {
-        type : String,
-        trime : true,
-        index : true,
-    }
+    userMessage: DataTypes.TEXT,
+    response: {
+        type: DataTypes.JSON,
+        allowNull: true
+    },
+    userId: DataTypes.INTEGER,
+    PostId: DataTypes.INTEGER
+}, {
+    sequelize,
+    modelName: 'Query',
+    timestamps: true
 });
 
-const userQuery = new mongoose.Schema(
-    {
-        userMessage : {
-            type : String,
-            trime : true,
-            index : true,
-        },
-        response : [
-            savefewQueryDetail
-        ],
-        userId : {
-            type : mongoose.Schema.Types.ObjectId,
-            ref : 'User'
-        },
-        PostId : {
-            type : mongoose.Schema.Types.ObjectId,
-            ref : 'UserSpecificPost'
-        }
-    },
-    {
-        timestamps : true
-    }
-)
+    return Query;
+};
 
-
-const Query = mongoose.model('Query', userQuery);
-
-module.exports = {
-    Query
-}
+module.exports = initQuery;

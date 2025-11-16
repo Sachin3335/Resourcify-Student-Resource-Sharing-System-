@@ -27,6 +27,23 @@ app.use(methodOverride('_method'));
 app.use('/api/v1', postRoute);
 app.use('/api/v1', authRoute);
 
+// Error handling middleware
+app.use((err, req, res, next) => {
+    console.error(err.stack);
+    res.status(500).json({
+        status: 'error',
+        message: 'Something went wrong!'
+    });
+});
+
+// 404 handler
+app.use((req, res) => {
+    res.status(404).json({
+        status: 'error',
+        message: 'Route not found'
+    });
+});
+
 module.exports = {
     app
 }

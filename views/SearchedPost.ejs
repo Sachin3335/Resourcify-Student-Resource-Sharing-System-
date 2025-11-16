@@ -35,8 +35,8 @@
           <p>📅 <%= eachPost.createdAt.toDateString() %></p>
         </div>
         <div class="actions">
-          <a href="/api/v1/like/<%= eachPost?._id %>?q=<%= q %>"><span>❤️</span> upVote : <%= eachPost.upVotedBy.length %></a>
-          <a href="/api/v1/comment/<%= eachPost?._id %>"><span>💬</span> Comment</a>
+          <a href="/api/v1/like/<%= eachPost.id %>?q=<%= q %>"><span>❤️</span> upVote : <%= Array.isArray(eachPost.upVotedBy) ? eachPost.upVotedBy.length : 0 %></a>
+          <a href="/api/v1/comment/<%= eachPost.id %>"><span>💬</span> Comment</a>
         </div>
       </div>
     <% }) %>

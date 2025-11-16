@@ -1,27 +1,29 @@
-const { userPost } = require('../models/Post.model.js');
-const { userSpecifiedComment } = require('../models/Comment.model.js');
-const { Query } = require('../models/Query.model.js');
-const { PlayList } = require('../models/SavePost.model.js');
+const { Post, Comment, Query, PlayList, User, sequelize } = require('../models');
 const { asyncHandler } = require('../utils/asyncHandler.js');
 const { userSubjectArchitecture } = require('../utils/userSubjectArchitecture.js');
 const { UploadOnCloudinary, deleteUserFromCloudinary } = require('../utils/UploadOnCloudinary.js');
 
 const formToUpload = asyncHandler(async (req, res)=>{
+    if (!req.user) {
+        return res.redirect('/api/v1/auth');
+    }
 
     return res
     .status(200)
     .render('uploadContent', {
-        userSubjectArchitecture
+        userSubjectArchitecture,
+        userId: req.user.id,
+        userName: req.user.UserName
     });
 })
 
-const uploadContent = asyncHandler(async (req, res)=>{
-
+const uploadContent = asyncHandler(async (req, res) => {
+    
     const { postTopic, postDescription, branch, semester, subject } = req.body;
 
     if(
         [postDescription, postTopic, branch, semester, subject].some((field)=>{
-            return field === '';
+            return !field || field.trim() === '';
         })
     ){
         return res
@@ -32,8 +34,7 @@ const uploadContent = asyncHandler(async (req, res)=>{
     }
 
     const files = req.files;
-
-    if(files.length == 0){
+    if(!files || files.length == 0){
         return res
         .status(400)
         .json({
@@ -41,52 +42,89 @@ const uploadContent = asyncHandler(async (req, res)=>{
         });
     }
 
+    const _id = req.user?.id;
+    if(!_id){
+        return res
+        .status(401)
+        .json({
+            message : "Not Authorized To Post"
+        });
+    };
+
+    let linkFromCloudinary = null; 
+
     try {
-        const _id = req.user?._id;
-    
-        if(!_id){
-            return res
-            .status(401)
-            .json({
-                message : "Not Authorized To Post"
-            })
+        linkFromCloudinary = await UploadOnCloudinary(files);
+
+        if (!linkFromCloudinary || linkFromCloudinary.length === 0) {
+            throw new Error("Cloudinary upload failed or returned no data.");
         }
 
-        const linkFromCloudinary = await UploadOnCloudinary(files);
+    } catch (uploadError) {
+        console.error("Error Message (Cloudinary Upload):", uploadError.message);
+        return res
+        .status(500)
+        .json({
+            message: "Error While Uploading Files to Cloudinary",
+            error: uploadError.message
+        });
+    }
 
-        const mediaResponse = linkFromCloudinary.map((subObjmedia)=>({
-                    resourceLink : subObjmedia.secure_url,
-                    resourceType : subObjmedia.resource_type,
-                    publicId : subObjmedia.public_id
+    const t = await sequelize.transaction(); 
+    try {
+        const mediaResponse = linkFromCloudinary.map((media) => ({
+            resourceLink: media.secure_url,
+            resourceType: media.resource_type,
+            publicId: media.public_id
         }));
-    
-        const savePreFinalizedData = new userPost({
-            UserId : _id,
-            postTopic : postTopic,
-            postDescription : postDescription,
-            mediaCont : mediaResponse,
+
+        const finalizedData = await Post.create({
+            UserId: _id,
+            postTopic,
+            postDescription,
+            mediaCont: mediaResponse,
             subject,
             semester,
             branch
-        })
-    
-        const finalizedData = await savePreFinalizedData.save();
-    
+        },{
+            transaction: t
+        });
+
+        await t.commit();
+
         return res
         .status(200)
         .json({
-            message : "Detail Fetched SuccessFull...",
-            data : finalizedData
+            message: "Detail Fetched Successfully (Transaction Committed)",
+            data: finalizedData
         });
-    } catch (error) {
-        console.error("Error Message : ", error.message);
+
+    } catch (dbError) {
+        await t.rollback();
+
+        try {
+            const mediaToRollback = linkFromCloudinary.map((media) => ({
+
+                publicId: media.public_id,
+
+                resourceType: media.resource_type
+
+            }));
+            await deleteUserFromCloudinary(mediaToRollback);
+
+        }catch(cleanupErr) {
+            console.error("CRITICAL ERROR: DB rolled back, but Cloudinary cleanup failed:", cleanupErr.message);
+        }
+
+        console.error("Error Message (Database Transaction):", dbError.message);
         return res
-        .status(501)
+        .status(500)
         .json({
-            message : "Error While Uploading Content..."
+            message: "Error While Saving Content (Transaction Rolled Back)",
+            error: dbError.message
         });
     }
-})
+});
 
 const showCommentUI = asyncHandler(async(req, res)=>{
 
@@ -100,11 +138,18 @@ const showCommentUI = asyncHandler(async(req, res)=>{
         });
     };
 
-    const showComment = await userSpecifiedComment
-    .find({ PostId : postId })
-    .sort({ createdAt : -1 })
-    .populate('UserId', 'UserName')
-    .exec();
+    const showComment = await Comment
+    .findAll({
+        where: {
+            PostId: postId
+        },
+        order: [['createdAt', 'DESC']],
+        include: [{ 
+            model: User, attributes: ['UserName'] 
+        }]
+    });
+
+    //console.log("ShowComment : ", showComment[0].dataValues.User.UserName);
 
     let _id = req.user?._id;
 
@@ -132,7 +177,7 @@ const getCommentOfPost = asyncHandler(async(req, res)=>{
         });
     };
 
-    const id = req.user?._id;
+    const id = req.user?.id;
 
     if(!id){
         return res
@@ -153,26 +198,27 @@ const getCommentOfPost = asyncHandler(async(req, res)=>{
     };
 
     try {
-        const saveUserComment = new userSpecifiedComment({
-                UserId : id,
-                PostId : postId,
-                comment : userComment
+        const userCommentPostOnDB = await Comment
+        .create({
+            UserId: id,
+            PostId: postId,
+            comment: userComment
         });
-    
-        const userCommentPostOnDB = await saveUserComment.save();
-    
+
         if(!userCommentPostOnDB){
             return res
             .status(400)
             .json({
-                "message" : "Internal Error May Be with DB..."
+                message : "Internal Error May Be with DB..."
             });
         }
-    
+
         return res
         .status(201)
         .redirect(`/api/v1/comment/${postId}`);
+
     } catch (error) {
+
         console.error("Error Message : ", error.message);
         return res
         .status(501)
@@ -183,63 +229,38 @@ const getCommentOfPost = asyncHandler(async(req, res)=>{
 });
 
 const showAllQuery = asyncHandler(async(req, res)=>{
-    
+
     const { postId } = req.params;
 
     if(!postId){
-        return res
-        .status(400)
-        .json({
-            'message' : "No Query for The Post"
-        });
-    };
-
-    let id = req.user?._id;
-
-    if(!id){
-        return res
-        .status(400)
-        .json({
-            'message' : 'Guest User Has Not UserId... You Are Not Permitted...'
-        });
-    };
+        return res.status(400).json({ message: 'No Query for the Post' });
+    }
 
     try {
-        
-        const showAllQueryPost = await Query
-        .find({
-            $and : [{
-                PostId : postId
-            }, {
-                userId : id
-            }]
-        })
-        .sort({ createdAt : -1})
-        .populate('userId', 'UserName email')
-        .populate('PostId', 'postTopic createdAt')
-        .exec();
+        const showAllQueryPost = await Query.findAll({
+            where: { PostId: postId },
+            order: [['createdAt', 'DESC']],
+            include: [
+                { model: User, attributes: ['UserName', 'email'] },
+                { model: Post, attributes: ['postTopic', 'createdAt'] }
+            ]
+        });
 
-        if(!showAllQueryPost){
-            return res
-            .status(400)
-            .json({
-                'message' : 'No Data Fetched...'
-            })
-        }
-
+        const inferredPostId = postId || (showAllQueryPost && showAllQueryPost.length > 0 && showAllQueryPost[0].Post ? showAllQueryPost[0].Post.id : null);
         return res
         .status(200)
         .render('postQuery', {
-            postId : postId,
-            showAllQueryPost : showAllQueryPost
+            postId: inferredPostId,
+            showAllQueryPost: showAllQueryPost || []
         });
 
     } catch (error) {
-        console.error("Consoling Error ", error.message);
+        console.error('Consoling Error while fetching queries: ', error);
         return res
         .status(500)
         .json({
-            'message' : 'Error Occured While Fetching Data From Query...'
+            status: 'error',
+            message: 'Something went wrong!'
         });
     }
 })
@@ -266,48 +287,44 @@ const raiseQuery = asyncHandler(async(req, res)=>{
         });
     };
 
-    const { postId } = req.params;
+    const postIdFromParams = req.params?.postId;
+    const postIdFromBody = req.body?.postId;
+    const postId = postIdFromParams || postIdFromBody;
 
     if(!postId){
         return res
         .status(400)
         .json({
-            'message' : 'Query For The SpecificPost...'
+            'message' : 'Query For The SpecificPost (postId missing)'
         });
     }
 
     try {
         
-        const QueryMessage = new Query({
-            userMessage : userMessage,
-            userId : id,
-            PostId : postId
-        });
-
-        const prcQueryMessage = await QueryMessage.save();
+    const prcQueryMessage = await Query
+    .create({
+        userMessage,
+        userId: id,
+        PostId: postId
+    });
 
         if(!prcQueryMessage){
-            return res
-            .status(400)
-            .json({
-                'message' : 'Query Failed To Save In DB'
-            });
-        };
+            return res.status(400).json({ message: 'Query Failed To Save In DB' });
+        }
 
         return res
         .status(200)
         .json({
-            'message' : 'Query Executed SuccessFull...'
-        })
+            message: 'Query Executed SuccessFull...'
+        });
 
     } catch (error) {
-        
         console.error("Error While Raise Query : ", error.message);
-
         return res
         .status(500)
         .json({
-            ' message' : "User Failed To Raised Query"
+            status: 'error',
+            message: 'User failed to raise query'
         });
     };
 });
@@ -336,18 +353,20 @@ const renderPlayListForm = asyncHandler(async(req, res)=>{
 
     try {
         const fetchPrePlayList = await PlayList
-        .find({
-                userId : userId
-        })
-        .select('-userId')
-        .exec();
+        .findAll({
+            where: { userId },
+            attributes: { 
+                exclude: ['userId'] 
+            }
+        });
 
         return res
         .status(200)
-        .render('playListForm', {
-            fetchPrePlayList,
-            postId
-        });
+        .render('playListForm',
+            {
+                fetchPrePlayList,
+                postId
+            });
     } catch (error) {
         return res
         .status(500)
@@ -379,73 +398,88 @@ const createNewPlayList = asyncHandler(async(req, res)=>{
         });
     };
 
-    let { playListName } = req.body;
+    const { selectedPlaylists, newPlayListName } = req.body;
 
-    console.log({playListName});
+    let selected = [];
+    if (Array.isArray(selectedPlaylists)) selected = selectedPlaylists.map(String);
+    else if (typeof selectedPlaylists === 'string' && selectedPlaylists.trim() !== '') selected = [selectedPlaylists];
+    const newName = typeof newPlayListName === 'string' ? newPlayListName.trim() : '';
 
     try {
-    const playList = await PlayList
-    .find({ playListName : { $in : playListName }})
-    .exec();
-
-    if(playList.length == 0){
-        
-        try {
-
-            await PlayList.create({
-                userId : userId,
-                savedPost : postId,
-                playListName : playListName
-            });
-
-            return res
-            .status(200)
-            .json({
-                'message' : 'successfull created the playlist'
-            });
-    
-        } catch (error) {
+        await sequelize.transaction(async (t) => {
             
-            console.error('Error Message : ', error.message);
-
-            return res
-            .status(500)
-            .json({
-                'message' : 'Error while creating new Playlist'
+            const userPlaylists = await PlayList.findAll({ 
+                where: { userId },
+                transaction: t 
             });
-        }
-    }
 
-    playList.map(async (eachPost)=>{
-        
-        if(eachPost.savedPost.includes(postId)){
+            for (const pl of userPlaylists) {
+                const saved = Array.isArray(pl.savedPost) ? pl.savedPost.map(String) : [];
+                const shouldContain = selected.includes(pl.playListName);
 
-            eachPost.savedPost.pull(postId);
+                if (shouldContain && !saved.includes(String(postId))) {
 
-        }else{
+                    saved.push(String(postId));
 
-            eachPost.savedPost.push(postId);
+                    await pl.update({
 
-        }
+                        savedPost: saved
+                    },{
+                        transaction: t 
+                    });
 
-        await eachPost.save();
+                } else if (!shouldContain && saved.includes(String(postId))){
 
-    });
+                    const filtered = saved.filter(p => p !== String(postId));
 
-    return res
-    .status(200)
-    .json({
-        'message' : "User SuccessFull Able to Create Or Post The UserId For PlayList..."
-    });
-    
+                    await pl.update({ savedPost: filtered }, { transaction: t }); 
+                }
+            }
+
+            if (newName) {
+                const exists = await PlayList.findOne({ 
+                    where: {
+                        userId, 
+                        playListName: newName 
+                    },
+                    transaction: t 
+                });
+                
+                if (!exists) {
+                    await PlayList.create({ 
+                        userId, 
+                        savedPost: [String(postId)], 
+                        playListName: newName 
+                    },{
+                        transaction: t
+                    });
+                } else {
+                    const saved = Array.isArray(exists.savedPost) ? exists.savedPost.map(String) : [];
+
+                    if (!saved.includes(String(postId))) {
+
+                        saved.push(String(postId));
+
+                        await exists.update({ savedPost: saved }, { transaction: t }); 
+                    }
+                }
+            }
+        });
+
+        return res
+        .status(200)
+        .json({
+            message: 'Playlists updated successfully'
+        });
+
     } catch (error) {
 
         console.error('Message Error : ', error.message);
 
         return res
         .status(500)
-        .json({
-            'message' : 'Internal Error For Saving Post In Playlist...'
+        .json({ 
+            message: 'Internal Error. All playlist changes were rolled back.' 
         });
     }
 });
@@ -474,24 +508,49 @@ const deletePostContent = asyncHandler(async(req, res)=>{
         });
     };
 
+    let postInfo;
     try {
-        const postInfo = await userPost
-        .findByIdAndDelete(postId)
-        .exec();
-        
-        await deleteUserFromCloudinary(postInfo.mediaCont);
-        
-        return res
-        .status(200)
+        postInfo = await Post.findByPk(postId);
+
+        if(!postInfo) return res
+        .status(404)
         .json({
-            'message' : 'SuccessFull Deleted The Post...'
+            message: 'Post not found'
         });
     } catch (error) {
         console.error("Message : ", error.message);
         return res
         .status(500)
         .json({
-            'Message ' : "Error Occured In Deleting the Post"
+            'Message ' : "Error finding the post to delete"
+        });
+    }
+
+    try {
+        await sequelize.transaction(async (t) => {
+            
+            await Post.destroy({ 
+                where: { 
+                    id: postId 
+                },
+                transaction: t 
+            });
+
+            await deleteUserFromCloudinary(postInfo.mediaCont);
+        });
+
+        return res
+        .status(200)
+        .json({
+            message: 'SuccessFull Deleted The Post and associated media.'
+        });
+
+    } catch (error) {
+        console.error("Message : ", error.message);
+        return res
+        .status(500)
+        .json({
+            'Message ' : "Error Occured In Deleting the Post. Operation was rolled back."
         });
     };
 });
@@ -508,13 +567,17 @@ const deletePlayList = asyncHandler(async(req, res)=>{
     }
 
     try {
-        await PlayList.findByIdAndDelete({ _id : playlistId});
-    
+        await PlayList.destroy({
+            where: { 
+                id: playlistId 
+            }
+        });
+
         return res
         .status(200)
         .redirect('/api/v1/showcontandmaterial');
     } catch (error) {
-        
+
         console.error('Error Message : ', error.message);
 
         return res
@@ -543,5 +606,7 @@ module.exports = {
     deletePostContent,
     renderPlayListForm,
     createNewPlayList,
-    deletePlayList
+    deletePlayList,
+    deleteComment, 
+    deleteQuery
 }

@@ -34,12 +34,12 @@
         <div>
           <div class="ownerInfo">
             <% if(eachPost.UserId){ %>
-              👤 <strong><%= eachPost.UserId.UserName %></strong>
+              <h4>Uploaded By : <strong><%= eachPost.dataValues.User.UserName %></strong></h4>
             <% } %>
           </div>
 
           <div class="topicName">
-            <h2>📌 Topic:</h2>
+            <h2>Topic:</h2>
             <h4><%= eachPost.postTopic %></h4>
           </div>
 
@@ -64,15 +64,15 @@
             📅 <%= eachPost.createdAt.toDateString() %>
           </div>
 
-          <div class="actions">
-            <a href="/api/v1/like/<%= eachPost?._id %>"><span>❤️</span> Upvote: <%= eachPost.upVotedBy.length %></a>
-            <a href="/api/v1/comment/<%= eachPost?._id %>"><span>💬</span> Comment</a>
-            <a href="/api/v1/query/<%= eachPost?._id %>"><span>🤔</span> Query</a>
-            <a href="/api/v1/savetoplaylist/<%= eachPost?._id %>"><span>🗂️</span> Save</a>
-            <% if(eachPost?.UserId._id.toString() === userId?.toString()){ %>
-              <form action="/api/v1/delCont/<%= eachPost?._id %>?_method=DELETE" method="POST" style="display:inline;">
-                <button type="submit">Delete</button>
-              </form>
+           <div class="actions">
+             <a href="/api/v1/like/<%= eachPost?.id %>"><span>❤️</span> Upvote: <%= (eachPost?.upVotedBy || []).length %></a>
+             <a href="/api/v1/comment/<%= eachPost?.id %>"><span>💬</span> Comment</a>
+             <a href="/api/v1/query/<%= eachPost?.id %>"><span>🤔</span> Query</a>
+             <a href="/api/v1/savetoplaylist/<%= eachPost?.id %>"><span>🗂️</span> Save</a>
+             <% if(eachPost?.UserId === userId){ %>
+               <form action="/api/v1/delCont/<%= eachPost?.id %>?_method=DELETE" method="POST" style="display:inline;">
+                 <button type="submit">Delete</button>
+               </form>
             <% } %>
           </div>
         </div>

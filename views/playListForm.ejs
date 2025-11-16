@@ -10,28 +10,20 @@
     <div class="checkPlayListContainer">
       <h4>Check To Add/Remove From Playlist</h4>
       <p>Uncheck If You Want Neither Add Not Remove</p>
-      <% fetchPrePlayList.map((eachPlayList)=>{ %>
-      <% if(eachPlayList.savedPost.includes(postId)){ %>
+      <% fetchPrePlayList.forEach((eachPlayList)=>{ %>
+        <% const contains = Array.isArray(eachPlayList.savedPost) ? eachPlayList.savedPost.includes(String(postId)) : false; %>
         <label>
-        <input type="checkbox"
-         name="playListName"
-         value="<%= eachPlayList?.playListName %>" checked> : <%= eachPlayList?.playListName %>
+          <input type="checkbox"
+            name="selectedPlaylists"
+            value="<%= eachPlayList?.playListName %>" <%= contains ? 'checked' : '' %> > : <%= eachPlayList?.playListName %>
         </label>
-      </br>
-      <% }else{%>
-        <label>
-        <input type="checkbox"
-          name="playListName"
-          value="<%= eachPlayList?.playListName %>"> : <%= eachPlayList?.playListName %>
-        </label>
-        </br>
-      <% } %>
-    <% }) %>
+        <br>
+      <% }) %>
     </div>
     <br>
     <div class="formNewPlayListContainer">
       <label for="plName">PlayListName : </label>
-      <input type="text" name="playListName" value="" id="plName" class="plName">
+      <input type="text" name="newPlayListName" value="" id="plName" class="plName">
       <button type="submit">SaveToPlayList</button>
     </div>
   </form>

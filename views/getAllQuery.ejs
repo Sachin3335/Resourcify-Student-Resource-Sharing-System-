@@ -13,13 +13,20 @@
     <% getAllQuery.forEach((eachQuery) => { %>
       <div class="queryContainer">
         <div class="queryHeader">
-          <h4>👤 <%= eachQuery?.userId?.UserName %></h4>
+          <h4>👤 <%= eachQuery?.User?.UserName || 'Unknown' %></h4>
           <span>🕒 <%= eachQuery?.createdAt?.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) %></span>
         </div>
 
         <div class="queryMessage">
           <%= eachQuery?.userMessage %>
         </div>
+
+        <% if (eachQuery.Post) { %>
+          <div class="relatedPost">
+            <strong>Related Post:</strong>
+            <a href="/api/v1/showcontandmaterial/<%= eachQuery.Post.id %>"><%= eachQuery.Post.postTopic %></a>
+          </div>
+        <% } %>
 
         <div class="responseQery">
           <strong>Responses:</strong>
@@ -37,7 +44,7 @@
         </div>
 
         <div class="replyQuery">
-          <form action="/api/v1/queries/<%= eachQuery?._id %>" method="post">
+          <form action="/api/v1/queries/<%= eachQuery.id %>" method="post">
             <label for="response">Your Response:</label>
             <input type="text" name="response" id="response" placeholder="Write your reply..." required>
             <button type="submit">Respond</button>

@@ -1,28 +1,30 @@
-const mongoose = require('mongoose');
+const { Model, DataTypes } = require('sequelize');
 
-const userComment = new mongoose.Schema(
-    {
-        UserId : {
-            type : mongoose.Schema.Types.ObjectId,
-            ref : 'User'
-        },
-        PostId : {
-            type : mongoose.Schema.Types.ObjectId,
-            ref : 'UserSpecificPost'
-        },
-        comment : {
-            type : String,
-            trim : true,
-            index : true
-        }
+const initComment = (sequelize) => {
+    class Comment extends Model {}
+
+Comment.init({
+    id: {
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
-    {
-        timestamps : true
-    }
-)
+    UserId: {
+        type: DataTypes.INTEGER,
+        allowNull: false
+    },
+    PostId: {
+        type: DataTypes.INTEGER,
+        allowNull: false
+    },
+    comment: DataTypes.TEXT
+}, {
+    sequelize,
+    modelName: 'userSpecifiedComment',
+    timestamps: true
+});
 
-const userSpecifiedComment = mongoose.model('userSpecifiedComment', userComment);
+    return Comment;
+};
 
-module.exports = {
-    userSpecifiedComment
-}
+module.exports = initComment;

@@ -1,0 +1,83 @@
+const { Model, DataTypes } = require('sequelize');
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+
+const initUser = (sequelize) => {
+    class User extends Model {
+        static async hashPassword(password) {
+            return await bcrypt.hash(password, 10);
+        }
+
+        async comparePassword(password) {
+            return await bcrypt.compare(password, this.password);
+        }
+
+        generateAccessToken() {
+            return jwt.sign(
+                { _id: this.id, UserName: this.UserName },
+                process.env.accessTokenKey || 'your-secret-key',
+                { expiresIn: '1d' }
+            );
+        }
+
+        generateRefreshToken() {
+            return jwt.sign(
+                { _id: this.id },
+                process.env.refreshTokenKey || 'your-secret-key',
+                { expiresIn: '1h' }
+            );
+        }
+    }
+
+    User.init({
+        id: {
+            type: DataTypes.INTEGER,
+            primaryKey: true,
+            autoIncrement: true
+        },
+        UserName: {
+            type: DataTypes.STRING,
+            allowNull: false,
+            unique: true,
+            validate: {
+                len: [8, undefined]
+            }
+        },
+        email: {
+            type: DataTypes.STRING,
+            allowNull: false,
+            unique: true,
+            validate: {
+                isEmail: true
+            }
+        },
+        password: {
+            type: DataTypes.STRING,
+            allowNull: false
+        },
+        RefreshToken: {
+            type: DataTypes.STRING,
+            allowNull: true
+        }
+    }, {
+        sequelize,
+        modelName: 'User',
+        timestamps: true,
+        hooks: {
+            beforeCreate: async (user) => {
+                if (user.password) {
+                    user.password = await User.hashPassword(user.password);
+                }
+            },
+            beforeUpdate: async (user) => {
+                if (user.changed('password')) {
+                    user.password = await User.hashPassword(user.password);
+                }
+            }
+        }
+    });
+
+    return User;
+};
+
+module.exports = initUser;

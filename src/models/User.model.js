@@ -1,102 +1,132 @@
-const mongoose = require('mongoose');
+const { Model, DataTypes } = require('sequelize');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
-const userSchema = new mongoose.Schema(
-    {
-        UserName : {
-            type : String,
-            minLength : [8, "MinChar Must Be Of 8"],
-            required : true,
-            trim : true,
-            unique : true,
-            lowercase : true,
-            index : true,
-        },
-        password : {
-            type : String,
-            minLength : [8, "MinChar Must Be Of 8"],
-            required : true,
-            trim : true,
-            unique : true,
-        },
-        email : {
-            type : String,
-            required : true,
-            trim : true,
-            unique : true,
-            lowercase : true
-        },
-        Avatar : {
-            type : String,
-            trim : true,
-        },
-        Resource_type : {
-            type : String,
-            trim : true
-        },
-        PublicId : {
-            type : String,
-            trim : true
-        },
-        RefreshToken : {
-            type : String,
-            trim : true
+const initUser = (sequelize) => {
+    class User extends Model {
+        static async hashPassword(password) {
+            if (!password) throw new Error('Password is required');
+            return await bcrypt.hash(password, 10);
         }
-    },{
-        timestamps : true
+
+        async comparePassword(password) {
+            if (!password) throw new Error('Password is required');
+            if (!this.password) throw new Error('User has no password set');
+
+            // console.log('Comparing passwords:', {
+            //     providedPassword: password,
+            //     hashedStoredPassword: this.password,
+            //     passwordLength: password.length,
+            //     storedPasswordLength: this.password.length
+            // });
+            
+            const result = await bcrypt.compare(password, this.password);
+
+            // console.log('Password comparison result:', result);
+            
+            return result;
+        }
+
+        generateToken() {
+            return jwt.sign(
+                { id: this.id, email: this.email },
+                process.env.JWT_SECRET || 'your-secret-key',
+                { expiresIn: '24h' }
+            );
+        }
+
+        generateAccessToken() {
+            const payload = {
+                _id: this.id,      // Using _id to match what the middleware expects
+                UserName: this.UserName
+            };
+            console.log('Generating access token for user:', this.id); // Debug log
+            return jwt.sign(payload, process.env.accessTokenKey || process.env.JWT_SECRET || 'access-secret', { expiresIn: '1d' });
+        }
+
+        generateRefreshToken() {
+            const payload = { _id: this.id };
+
+            return jwt.sign(payload, process.env.refreshTokenKey || process.env.JWT_SECRET || 'refresh-secret', { expiresIn: '1h' });
+        }
+    }
+
+    User.init({
+        id: {
+            type: DataTypes.INTEGER,
+            primaryKey: true,
+            autoIncrement: true
+        },
+        UserName: {
+            type: DataTypes.STRING,
+            allowNull: false,
+            unique: true,
+            validate: {
+                len: [8, undefined],
+                notNull: {
+                    msg: 'Username is required'
+                }
+            },
+            set(value) {
+                this.setDataValue('UserName', value.toLowerCase());
+            }
+        },
+        email: {
+            type: DataTypes.STRING,
+            allowNull: false,
+            unique: true,
+            validate: {
+                isEmail: true,
+                notNull: {
+                    msg: 'Email is required'
+                }
+            },
+            set(value) {
+                this.setDataValue('email', value.toLowerCase());
+            }
+        },
+        password: {
+            type: DataTypes.STRING,
+            allowNull: false,
+            validate: {
+                len: [8, undefined],
+                notNull: {
+                    msg: 'Password is required'
+                }
+            },
+            set(value) {
+                // Hash the password before saving
+                const hashedPassword = bcrypt.hashSync(value, 10);
+                console.log('Password being set:', {
+                    original: value,
+                    hashed: hashedPassword
+                });
+                this.setDataValue('password', hashedPassword);
+            }
+        },
+        Avatar: {
+            type: DataTypes.STRING,
+            allowNull: true
+        },
+        Resource_type: {
+            type: DataTypes.STRING,
+            allowNull: true
+        },
+        PublicId: {
+            type: DataTypes.STRING,
+            allowNull: true
+        },
+        RefreshToken: {
+            type: DataTypes.STRING,
+            allowNull: true
+        }
+    }, {
+        sequelize,
+        modelName: 'User',
+        timestamps: true
     });
 
+    return User;
+};
 
-userSchema.pre('save', async function(next){
-    if(!this.isModified('password')){
-        return next();
-    }
-    this.password = await bcrypt.hash(this.password, 10);
-    return next();
-})
-
-userSchema.methods.isPasswordCorrect = async function(password){
-
-    return await bcrypt.compare(password, this.password);
-
-}
-
-userSchema.methods.generateAccessToken = function (){
-
-    const payload = {
-        _id : this._id,
-        UserName : this.UserName
-    }
-
-    return jwt.sign(
-        payload,
-        process.env.accessTokenKey,
-        {
-            expiresIn : '1d'
-        }
-    )
-
-}
-
-userSchema.methods.generateRefreshToken = function (){
-     const payload = {
-        _id : this._id,
-    }
-
-    return jwt.sign(
-        payload,
-        process.env.refreshTokenKey,
-        {
-            expiresIn : '1h'
-        }
-    )
-}
-
-
-
-const userModel = mongoose.model('User', userSchema);
-
-module.exports = {
-    userModel
-}
+module.exports = initUser;

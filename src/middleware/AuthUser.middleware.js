@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const { userModel } = require('../models/User.model.js');
+const { User } = require('../models');
 
 const isUserVarified = async (req, res, next)=>{
 
@@ -17,31 +17,71 @@ const isUserVarified = async (req, res, next)=>{
     }
 
     try {
-        const verifyToken = jwt.verify(token, process.env.accessTokenKey);
-    
-        const user = await userModel
-        .findOne({_id : verifyToken?._id})
-        .select('-password')
-        .exec();
+        const verifyToken = jwt.verify(token,
+            process.env.accessTokenKey 
+            || process.env.JWT_SECRET 
+            || 'access-secret');
+         
 
-        if(!user){
-            return res
-            .status(400)
-            .json({
-                "message" : "No User Found..."
+        // Try primary key lookup using common token fields
+        const lookupId = verifyToken._id || verifyToken.id;
+        let user = null;
+
+        if (lookupId !== undefined && lookupId !== null) {
+            user = await User.findByPk(lookupId, {
+                attributes: {
+                    exclude: ['password'] 
+                }
+            });
+            // console.log('findByPk result for id', lookupId, ':', !!user);
+        }
+
+        // Fallback: try to find by username or email if id lookup failed
+        if (!user && verifyToken.UserName) {
+            user = await User
+            .findOne({
+                where: {
+                    UserName: verifyToken.UserName
+                },attributes: {
+                    exclude: ['password'] 
+                }
             });
         }
-    
-        req.user = user;
-    
-        next();
+        if (!user && verifyToken.email) {
+            user = await User
+            .findOne({
+                where: {
+                    email: verifyToken.email
+                },
+                attributes: {
+                    exclude: ['password'] 
+                } 
+            });
+        }
+
+        if(!user){
+            console.log('No user found for token'); // Debug log
+            req.user = null;
+            return next();
+        }
+
+        // Normalize req.user to a plain object that includes both id and _id
+        const userObj = (typeof user.toJSON === 'function') ? user.toJSON() : user;
+        
+        req.user = Object
+        .assign(
+            {}, 
+                userObj,
+            {
+                id: userObj.id,
+                _id: userObj.id
+            });
+
+        return next();
 
     } catch (error) {
-        
         console.error(`User Verification Failed : ${error.message}`);
-
         next(error);
-
     }
 }
 

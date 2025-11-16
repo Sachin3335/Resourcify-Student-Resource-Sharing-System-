@@ -12,20 +12,22 @@
             <p>No Query Raised Till Now...</p>
         <% }else{ %>
             <% showAllQueryPost.forEach((eachQuery)=>{ %>
-                <h4>Query Post By : <%= eachQuery.userId.UserName %></h4>
-                <p>Query On Post : <%= eachQuery.PostId.postTopic %> || Uploaded On : <%= eachQuery.PostId.createdAt.toDateString() %></p>
+                <h4>Query Post By : <%= eachQuery.User ? eachQuery.User.UserName : 'Unknown' %></h4>
+                <p>Query On Post : <%= eachQuery.Post ? eachQuery.Post.postTopic : 'Unknown' %> || Uploaded On : <%= (eachQuery.Post && eachQuery.Post.createdAt) ? eachQuery.Post.createdAt.toDateString() : 'Unknown' %></p>
                 <p><%= eachQuery.userMessage %></p>
-                <p>PostLink : <a href="/api/v1/showcontandmaterial/<%= eachQuery.PostId._id %>">visitPost</a></p>
+                <p>PostLink : <a href="/api/v1/showcontandmaterial/<%= eachQuery.Post ? eachQuery.dataValues.PostId : '#' %>">visitPost</a></p>
         <% }) %>
         <% } %>
     </div>
     <div class="postContainer">
-        <form action="/api/v1/query/<%= postId %>" method="post">
+        <form action="/api/v1/query/<%= postId || '' %>" method="post">
             <label for="postInput">Put Query : </label>
             <br>
             <textarea name="userMessage" id="userMessage" class="userMessage" cols="40" rows="10"></textarea>
             <br>
             <br>
+            <!-- fallback hidden field so server can receive postId even if URL param was missed -->
+            <input type="hidden" name="postId" value="<%= postId || '' %>">
             <Button type="submit">Raise Query</Button>
         </form>
     </div>

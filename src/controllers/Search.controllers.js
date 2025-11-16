@@ -1,92 +1,95 @@
-const { userPost } = require('../models/Post.model.js');
-const { PlayList } = require('../models/SavePost.model.js');
-const { Query } = require('../models/Query.model.js');
+const { Post, PlayList, Query, User, sequelize } = require('../models');
+const { Op } = require('sequelize');
 const { asyncHandler } = require('../utils/asyncHandler.js');
-const { paginate } = require('../utils/pagination.js');
 
 const searchTagsAndKeyword = asyncHandler(async(req, res)=>{
-        const { page = 1, q = q.toString() } = req.query;
+        const { page = 1, q = '' } = req.query;
 
-        if(!page || !q){
-            throw new Error("Error Occured While Fetching Querires...");
+        if(!q){
+            return res.status(400).json({ message: 'Query missing' });
         }
 
-        const limit = 10;
+        const pageNum = Math.max(1, parseInt(page) || 1);
+        const limitNum = 5;
 
     try {
-        const filter = {};
- 
+        const where = {};
+
         if(q){
-                filter.$text = { $search : q };
-            }
- 
-        const total = await userPost.countDocuments(filter);
-
-        let query = userPost
-        .find(filter)
-        .sort({ createdAt : -1 })
-        .populate('UserId', 'UserName email');
-
-        //create paginate
-        query = paginate(query, { page, limit });
- 
-        const Projects = await query.exec();
- 
-        let userId = req.user?._id;
- 
-        if(!userId){
-            userId = null;
+            where[Op.or] = [
+                { postTopic: { [Op.like]: `%${q}%` } },
+                { postDescription: { [Op.like]: `%${q}%` } }
+            ];
         }
- 
-        return res
-        .status(201)
-        .render('SearchedPost', {
+
+        const total = await Post.count({ where });
+
+        const Projects = await Post.findAll({
+            where,
+            order: [['createdAt', 'DESC']],
+            limit: limitNum,
+            offset: (pageNum - 1) * limitNum,
+            include: [{
+                model: User,
+                attributes: ['UserName', 'email']
+            }]
+        });
+
+        let userId = req.user?.id || null;
+
+        return res.status(200).render('SearchedPost', {
             Projects,
             total,
-            currPage : parseInt(page),
-            totalPage : Math.ceil(total/limit),
+            currPage: pageNum,
+            totalPage: Math.ceil(total / limitNum),
             q,
             userId
         })
- 
+
     } catch (error) {
         console.error("Error Occured While Pagination : " + error.message);
         return res
         .status(500)
         .json({
             message : "Internal Server Error For SearchTagAndKeyWord..."
-        })
+        });
     }
 });
 
 const getPlaylist = asyncHandler(async(req, res)=>{
 
-    const userId = req.user?._id;
+    const userId = req.user?.id;
 
     if(!userId){
         return res
         .status(400)
         .json({
-            'message':'No UserId'
+            message:'User must Login to get playlist' 
         });
     }
 
-    const getAccessedPlaylist = await PlayList
-    .find({ userId })
-    .populate('savedPost', 'postTopic')
-    .select('-userId')
-    .exec();
+    const getAccessedPlaylist = await PlayList.findAll({ where: { userId }, attributes: { exclude: ['userId'] } });
 
-    // getAccessedPlaylist.forEach((eachPost)=>{
-    //     console.log("Consoling SavedPost : ", eachPost?._id);
-    // })
+    //console.log('Fetched Playlists:', getAccessedPlaylist); // Debug log
+
+    const populated = await Promise
+    .all(getAccessedPlaylist
+    .map(async (pl) => {
+        const postIds = Array.isArray(pl.savedPost) ? pl.savedPost : (pl.savedPost ? [pl.savedPost] : []);
+
+        const posts = postIds.length ? await Post.findAll({ where: { id: postIds }, attributes: ['id', 'postTopic'] }) : [];
+
+        return { ...pl.toJSON(), savedPost: posts };
+    }));
+
+    //console.log('Populated Playlists with Posts:', populated); // Debug log
 
     return res
     .status(200)
-    .render('getUserPlayList', {
+    .render('getUserPlayList', { 
         userId,
-        getAccessedPlaylist
-    })
+        getAccessedPlaylist: populated 
+    });
 })
 
 const getPostSpecifiedById = asyncHandler(async(req, res)=>{
@@ -101,10 +104,13 @@ const getPostSpecifiedById = asyncHandler(async(req, res)=>{
         });
     }
 
-    const fetchUserSearchedPost = await userPost
-    .findById(postId)
-    .exec();
-
+    const fetchUserSearchedPost = await Post
+    .findByPk(postId, {
+        include: [{ 
+            model: User,
+            attributes: ['UserName']
+        }]
+    });
 
     return res
     .status(200)
@@ -117,27 +123,30 @@ const getPostSpecifiedById = asyncHandler(async(req, res)=>{
 const getAllQueries = asyncHandler(async(req, res)=>{
 
     try {
+        const getAllQuery = await Query.findAll({
+            include: [
+                {model: User,
+                    attributes: ['UserName', 'id']
+                },
+                {model: Post,
+                    attributes: ['id', 'postTopic', 'UserId']
+                }
+            ],
+            order: [['createdAt', 'DESC']],
+            raw: false,
+            nest: true
+        });
 
-        const getAllQuery = await Query
-        .find({})
-        .populate('userId', 'UserName')
-        .sort({createdAt : -1})
-        .exec();
-
-
-        if(getAllQuery.length == 0){
-            return res
-            .status(400)
-            .json({
-                'message' : 'No Query Reported'
-            });
+        if(getAllQuery.length === 0){
+            return res.status(400).json({ message: 'No Query Reported' });
         }
-    
+
+        //console.log('Fetched Queries:', getAllQuery[0].dataValues.response); // Debug log
+
         return res
         .status(200)
-        .render('getAllQuery', {
-            getAllQuery
-        })
+        .render('getAllQuery', { getAllQuery });
+
     } catch (error) {
         
         console.error("Error : ", error.message);
@@ -153,45 +162,76 @@ const getAllQueries = asyncHandler(async(req, res)=>{
 const respondQuery = asyncHandler(async(req, res)=>{
 
     const userName = req.user?.UserName;
+    const userId = req.user?.id;
+    if(!userId || !userName){
+        return res.status(401).json({
+            message: 'User must be logged in to respond to a query'
+        });
+    }
 
     const { queryId } = req.params;
 
     const { response } = req.body;
 
     try {
-        const getSpecificQuery = await Query
-        .findByIdAndUpdate(queryId,
-            {
-                $push : {
-                    response : {
-                        userName : userName,
-                        responseMsg : response
-                    }
-                }
+        const result = await sequelize.transaction(async (t) => {
+            
+            const record = await Query.findByPk(queryId, { transaction: t });
+
+            if(!record){
+                throw new Error("Query not found"); 
             }
-        );
-    
-       if(!getSpecificQuery){
-        return res
-        .status(400)
-        .json({
-            'message' : 'No Response is Being Done'
+
+
+            let existing = [];
+            if (Array.isArray(record.response)) {
+               
+                existing = record.response;
+            } else if (typeof record.response === 'string' && record.response.length > 2) {
+                
+                try {
+                    existing = JSON.parse(record.response);
+                    
+                    if (!Array.isArray(existing)) {
+                        existing = [];
+                    }
+                } catch (e) {
+                    existing = [];
+                }
+            };
+
+            const newResponse = [
+                ...existing,
+                {
+                    userName,
+                    responseMsg: response,
+                    id: Date.now().toString()
+                }
+            ];
+
+            await record.update({
+                response: newResponse 
+            },{
+                transaction: t
+            });
+
+            return {
+                message: 'Query Response Done SuccessFully...'
+            };
         });
-       }
-    
-       return res
-       .status(200)
-       .json({
-        'message' : 'Query Response Done SuccessFully...'
-       });
+
+        return res
+        .status(200)
+        .json({ result });
+        
     } catch (error) {
-        console.error("Error : ", error.message);
+        console.error("Error (Transaction Rolled Back): ", error.message);
 
         return res
         .status(500)
-        .json({
-            'message' : 'Thorwn Error...'
-        })
+        .json({ 
+            message: 'An error occurred, transaction was rolled back.' 
+        });
     }
 
 });
@@ -209,27 +249,33 @@ const deleteResponseQuery = asyncHandler(async(req, res)=>{
     }
 
    try {
+
+    const record = await Query.findByPk(queryId);
     
-    await Query
-    .findByIdAndUpdate(queryId,
-        {
-            $pull : { response : { _id : responseId } } 
-        },
-        { 
-            new : true 
-        }
-    );
- 
+    if(!record){
+        return res
+        .status(400)
+        .json({ 
+            message: 'Query not found' 
+        });
+   }
+
+    const existing = Array.isArray(record.response) ? record.response : [];
+
+    const filtered = existing.filter(r => String(r.id || r._id) !== String(responseId));
+
+    await record.update({ response: filtered });
+
     return res
     .status(200)
     .redirect('/api/v1/queries');
-   } catch (error) {
+    }catch(error){
     console.error("Error Message : ", error.message);
 
     return res
     .status(500)
     .json({
-        'message' : 'Unable To Unset The Response, Server Error...'
+        message: 'Unable To Unset The Response, Server Error...'
     });
    }
 });

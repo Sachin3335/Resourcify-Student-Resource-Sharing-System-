@@ -15,14 +15,17 @@
           <h4><%= eachPlayList.playListName %></h4>
 
           <div class="post-links">
-            <% eachPlayList.savedPost.map((postId) => { %>
-              <a href="/api/v1/showcontandmaterial/<%= postId?._id %>">
-                <%= postId?.postTopic %>
-              </a>
-            <% }) %>
+            <% if (Array.isArray(eachPlayList.savedPost) && eachPlayList.savedPost.length) { %>
+              <% eachPlayList.savedPost.forEach((postObj) => { %>
+                <a href="/api/v1/showcontandmaterial/<%= postObj.id %>">
+                  <%= postObj.postTopic %>
+                </a>
+              <% }) %>
+            <% } %>
           </div>
 
-          <form action="/api/v1/playlist/<%= eachPlayList?._id %>?_method=DELETE" method="post">
+          <!-- method-override will convert this POST + _method=DELETE into a DELETE request -->
+          <form action="/api/v1/playlist/<%= eachPlayList.id %>?_method=DELETE" method="post">
             <button type="submit">Delete Playlist</button>
           </form>
         </div>

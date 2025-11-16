@@ -1,29 +1,27 @@
-const mongoose = require('mongoose');
+const { Model, DataTypes } = require('sequelize');
 
-const savePost = new mongoose.Schema(
-    {
-        userId : {
-            type : mongoose.Schema.Types.ObjectId,
-            ref : 'User'
-        },
-        savedPost : [{
-            type : mongoose.Schema.Types.ObjectId,
-            ref : 'UserSpecificPost'
-        }],
-        playListName : {
-            type : String,
-            index : true,
-            trim : true,
-            lowercase : true,
-        }
+const initPlayList = (sequelize) => {
+    class PlayList extends Model {}
+
+PlayList.init({
+    id: {
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
-    {
-        timestamps : true
-    }
-);
+    userId: DataTypes.INTEGER,
+    savedPost: {
+        type: DataTypes.JSON,
+        allowNull: true
+    },
+    playListName: DataTypes.STRING
+}, {
+    sequelize,
+    modelName: 'PlayList',
+    timestamps: true
+});
 
-const PlayList = mongoose.model('PlayList', savePost);
+    return PlayList;
+};
 
-module.exports = {
-    PlayList
-}
+module.exports = initPlayList;

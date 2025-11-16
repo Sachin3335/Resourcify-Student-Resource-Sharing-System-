@@ -14,7 +14,7 @@
         <% } else { %>
           <% showComment.forEach((postComment)=>{ %>
             <div class="eachPost">
-              <h4>👤 <%= postComment.UserId.UserName %></h4>
+              <h4>👤 <%= postComment.dataValues.User.UserName %></h4>
               <p><%= postComment.comment %></p>
               <p>📅 <%= postComment.createdAt.toDateString() %></p>
             </div>

@@ -1,0 +1,163 @@
+const cloudinary = require('cloudinary').v2;
+const fs = require('fs');
+
+cloudinary.config({
+    cloud_name : process.env.cloud_name,
+    api_secret : process.env.api_secret,
+    api_key : process.env.api_key,
+});
+
+
+/**
+ * 💥 NEW ATOMIC UPLOAD FUNCTION 💥
+ * This function is now "atomic". It will either upload ALL files successfully,
+ * or it will roll back (delete) any successful uploads if even one file fails.
+ */
+const UploadOnCloudinary = async (byteArrayBuffer)=>{
+    
+    // We need to use deleteUserFromCloudinary inside this function for rollbacks
+    const { deleteUserFromCloudinary } = module.exports;
+
+    try {
+        const plimit = (await import('p-limit')).default;
+        const limit = plimit(5); // Limit concurrent uploads to 5
+    
+        const uploadPromises =  byteArrayBuffer.map((file)=>{
+            return limit(async()=>{
+                    
+                const extension = file.path.split('.').pop().toLowerCase(); // Use lowercase
+                let extType;
+                
+                if(['pdf', 'docx', 'txt', 'csv', 'pptx'].includes(extension)){
+                    extType = 'raw';
+                } else if(['mp4', 'mov', 'mkv', 'webm', 'flv'].includes(extension)){
+                    extType = 'video';
+                } else {
+                    extType = 'image' // Default to image
+                }
+
+                // Upload to Cloudinary
+                const result = await cloudinary.uploader.upload(file.path, {
+                    resource_type : extType,
+                    folder : "IndexUser/specificFile",
+                });
+                return result;
+            });
+        });
+
+        // Step 1: Wait for all uploads to "settle" (either succeed or fail)
+        const uploadResults = await Promise.allSettled(uploadPromises);
+
+        // Always delete local temp files regardless of outcome
+        byteArrayBuffer.forEach((file) => {
+            if (fs.existsSync(file.path)) {
+                fs.unlinkSync(file.path);
+            }
+        });
+
+        const successfulUploads = [];
+        const failedReasons = [];
+
+        uploadResults.forEach(res => {
+            if (res.status === 'fulfilled') {
+                successfulUploads.push(res.value);
+            } else {
+                failedReasons.push(res.reason?.message || 'Unknown upload error');
+            }
+        });
+
+        // Step 2: This is the "Atomic" check (the "Transaction")
+        if (failedReasons.length > 0) {
+            console.error("Upload failed for some files:", failedReasons.join('; '));
+            
+            // If any uploads succeeded before the failure, we must roll them back.
+            if (successfulUploads.length > 0) {
+                console.log(`Rolling back ${successfulUploads.length} successful uploads...`);
+                
+                const mediaToRollback = successfulUploads.map(r => ({
+                    publicId: r.public_id,
+                    resourceType: r.resource_type
+                }));
+                
+                try {
+                    // Call our own batch-delete function
+                    await deleteUserFromCloudinary(mediaToRollback);
+                    console.log("Cloudinary rollback successful.");
+                } catch (rollbackError) {
+                    console.error("CRITICAL: Upload failed AND Cloudinary rollback failed.", rollbackError);
+                }
+            }
+            // Signal failure to the controller's main transaction
+            throw new Error(`Partial upload failure: ${failedReasons.join(', ')}`);
+        }
+
+        // Step 3: All files uploaded successfully. Commit.
+        // Return the data to the controller so it can be saved to the DB.
+        console.log(`Successfully uploaded ${successfulUploads.length} files.`);
+        return successfulUploads;
+
+    } catch (error) {
+        // This will catch the error we threw or any other setup error
+        console.error("Error in UploadOnCloudinary:", error.message);
+        
+        // Ensure local files are cleaned up even on early failure
+        byteArrayBuffer.forEach((file) => {
+            if (fs.existsSync(file.path)) {
+                fs.unlinkSync(file.path);
+            }
+        });
+        
+        // Re-throw to be caught by the controller's `catch (uploadError)` block
+        throw error; 
+    }
+}
+
+/**
+ * 💥 NEW EFFICIENT BATCH-DELETE FUNCTION 💥
+ * This function now waits for all deletes to finish and is
+ * much faster, as it deletes files in batches, not one-by-one.
+ */
+const deleteUserFromCloudinary = async(sendPublicIdInArray)=>{
+
+    if (!sendPublicIdInArray || sendPublicIdInArray.length === 0) {
+        console.log("No media to delete from Cloudinary.");
+        return; // Nothing to delete
+    }
+
+    // 1. Group public_ids by their resource_type (image, video, raw)
+    // Cloudinary's batch delete requires this
+    const groupedMedia = sendPublicIdInArray.reduce((acc, media) => {
+        const { resourceType, publicId } = media;
+        if (!acc[resourceType]) {
+            acc[resourceType] = [];
+        }
+        acc[resourceType].push(publicId);
+        return acc;
+    }, {}); // Example: { image: ['id1', 'id2'], video: ['id3'] }
+
+    // 2. Create a delete promise for each resource_type group
+    const deletePromises = Object.entries(groupedMedia).map(([resourceType, publicIds]) => {
+        console.log(`Batch-deleting ${publicIds.length} ${resourceType} files...`);
+        // Use delete_resources (plural) for batch deletion
+        return cloudinary.api.delete_resources(publicIds, {
+            resource_type: resourceType,
+            invalidate: true
+        });
+    });
+
+    // 3. Await all delete operations
+    // This now correctly waits, fulfilling the "await" in the controller.
+    try {
+        await Promise.all(deletePromises);
+        console.log("Cloudinary batch-delete successful.");
+    } catch (error) {
+        console.error("Error during Cloudinary batch delete:", error.message);
+        // Re-throw the error so the controller's transaction can catch it and roll back
+        throw error;
+    }
+};
+
+module.exports = {
+    UploadOnCloudinary,
+    deleteUserFromCloudinary
+}
